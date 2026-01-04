@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <title>LOGS DEL CAPTÀ - USS_MARC</title>
+    <style>
+        /* CONFIGURACIÓ DE COLORS I ESTIL NAVE ESPACIAL */
+        :root {
+            --glow: #00ff96;
+            --danger: #ff4444;
+            --bg: #020805;
+            --panel: rgba(0, 255, 150, 0.05);
+            --text: #a0ffda;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Courier New', Courier, monospace;
+            line-height: 1.6;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px;
+            /* Efecte de línies de monitor antic */
+            background-image: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 4px;
+        }
+
+        /* ENLLAÇ TORNAR */
+        .back-link {
+            display: inline-block;
+            margin-bottom: 30px;
+            color: #fff;
+            text-decoration: none;
+            border: 1px solid var(--glow);
+            padding: 10px 20px;
+            transition: 0.3s;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+        .back-link:hover { 
+            background: var(--glow); 
+            color: #000; 
+            box-shadow: 0 0 20px var(--glow);
+        }
+
+        h1 { 
+            border-bottom: 2px solid var(--glow); 
+            padding-bottom: 15px; 
+            color: #fff; 
+            letter-spacing: 5px;
+            text-shadow: 0 0 10px var(--glow);
+        }
+
+        h2 { 
+            color: var(--glow); 
+            margin-top: 0; 
+            font-size: 1.4rem;
+            text-transform: uppercase;
+        }
+
+        /* TARGETES DE PROJECTE */
+        .project-card {
+            background: var(--panel);
+            border: 1px solid rgba(0, 255, 150, 0.2);
+            padding: 30px;
+            margin: 30px 0;
+            position: relative;
+            clip-path: polygon(0 0, 100% 0, 100% 90%, 95% 100%, 0 100%);
+            transition: 0.3s;
+        }
+
+        .project-card:hover {
+            border-color: var(--glow);
+            background: rgba(0, 255, 150, 0.08);
+        }
+
+        .project-card strong {
+            color: #fff;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+
+        .tag-tech {
+            font-size: 0.7rem;
+            background: rgba(0, 255, 150, 0.15);
+            padding: 3px 8px;
+            border-radius: 3px;
+            color: #fff;
+            margin-right: 5px;
+        }
+
+        ul { list-style: square; padding-left: 20px; }
+        li { margin-bottom: 10px; }
+
+        footer {
+            margin-top: 100px;
+            border-top: 1px solid rgba(0, 255, 150, 0.2);
+            padding-top: 20px;
+            font-size: 0.8em;
+            text-align: center;
+            opacity: 0.6;
+        }
+
+        /* EFECTE DE DANGER PER AL PROJECTE 5 */
+        .bio-hazard { border-left: 5px solid var(--danger) !important; }
+        .bio-hazard h2 { color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <a href="../index.html" class="back-link">← RESTABLIR CONSOLA PRINCIPAL</a>
+
+    <h1>SISTEMA D'ARXIUS: USS_MARC</h1>
+    <p>ACCÉS AUTORITZAT: CAPTÀ MARC. Analitzant historial de desenvolupament de sistemes...</p>
+
+    <div class="project-card">
+        <span class="tag-tech">p5.Speech</span> <span class="tag-tech">AudioIn</span>
+        <h2>[01] VELOCITY_ENGINE</h2>
+        <p><strong>Propòsit:</strong> Interfície de control per veu per a la propulsió de la nau.</p>
+        <p><strong>Notes de camp:</strong> Volia crear un projecte diferent i atractiu visualment. Buscant per internet vaig trobar la inspiració per fer aquest simulador de l'hiperespai. Gràcies a aquest projecte, vaig voler encarar tota la narrativa cap a una nau espacial.</p>
+    </div>
+
+    <div class="project-card">
+        <span class="tag-tech">Vectors</span> <span class="tag-tech">Collisions</span>
+        <h2>[02] DEFENSE_RADAR_SYSTEM</h2>
+        <p><strong>Propòsit:</strong> Intercepció de projectils i defensa tàctica.</p>
+        <p><strong>Notes de camp:</strong>Aquesta és una millora o variació del RPS, de fet, inicialment era un RPS unit amb l'última pràctica de les boles i el reconeixement de veu. Quan vaig decidir apostar per la narrativa de la nau vaig trobar molt divertit o interessant la temàtica del ràdar així que vaig anar afegint les modificacions tant mecàniques com visuals per a que quedés un projecte complert.</p>
+    </div>
+
+    <div class="project-card">
+        <span class="tag-tech">DOM</span> <span class="tag-tech">Events</span>
+        <h2>[03] CRYPTO_DECODING_UNIT</h2>
+        <p><strong>Propòsit:</strong> Desxifratge ràpid de transmissions encriptades.</p>
+        <p><strong>Notes de camp:</strong>Abans de tenir clara la temàtica de la nau, volia enfocar-ho cap als reflexes. Crear uns quants projectes que anessin encarats al perfeccionament dels reflexes. Una vegada presa la desició només vaig adaptar aquest minijoc amb un toc d'art generatiu per a que encaixes amb l'entorn de la nau.</p>
+    </div>
+
+    <div class="project-card">
+        <span class="tag-tech">Math.noise</span> <span class="tag-tech">Parallax</span>
+        <h2>[04] INTERSTELLAR_TRAVELLING</h2>
+        <p><strong>Propòsit:</strong> Navegació i cartografia de sectors desconeguts.</p>
+        <p><strong>Notes de camp:</strong> En aquest punt vaig buscar més inspiració, me'n vaig adonar que encara no havia explorat com a tal un entorn més 3D així que aquest projecte ve a ser això. Veia que les capacitats adaptatives del p5js estaven donant molt bons resultats i volia comprovar com es comportava en un entorn 3D.</p>
+    </div>
+
+    <div class="project-card bio-hazard">
+        <span class="tag-tech">Conway's Life</span> <span class="tag-tech">AI Agents</span> <span class="tag-tech">Heuristics</span>
+        <h2>[05] BIOSPHERE_LIFE_SIM</h2>
+        <p><strong>Propòsit:</strong> Gestió d'oxigen i seguretat biològica.</p>
+        <p><strong>Notes de camp:</strong> El sistema més avançat. Combina autòmats cel·lulars per a la biomassa amb agents intel·ligents. Una modificació i aprofundiment extens sobre el joc de la vida de Conway. Em vaig barallar molt per crear un sistema de vida intel·ligent que més o menys fos equilibrat. 
+            <ul>
+                <li><strong>Patògens:</strong> Busquen biomassa per evolucionar a "Reines".</li>
+                <li><strong>Stealth:</strong> Les Reines utilitzen un camuflatge d'invisibilitat durant 5 segons per evitar ser detectades pels leucòcits.</li>
+                <li><strong>Immunitat:</strong> Els glòbuls blancs s'autogeneren quan l'amenaça biològica supera els llindars de seguretat.</li>
+            </ul>
+        </p>
+    </div>
+
+    <div class="project-card">
+        <span class="tag-tech">CSS3</span> <span class="tag-tech">HTML5</span>
+        <h2>[06] MISSION_LOGS (SISTEMA ACTUAL)</h2>
+        <p><strong>Propòsit:</strong> Base de dades del procés creatiu.</p>
+        <p><strong>Notes de camp:</strong> Documentació final de tota l'arquitectura de programari utilitzada en la USS_MARC. Dissenyat per ser llegit sota condicions de baixa visibilitat en pont de comandament. Reconèixer també que aquesta estructura i tot el disseny del projecte final ve influenciat perquè aquestes vacances he vist la pel·lícula Alien per primera vegada, motivant el procés creatiu i el desenvolupament del projecte.</p>
+    </div>
+
+    <footer>
+        © 2026 - TERMINAL DE DADES USS_MARC - TOTS ELS LOGS ENCRIPTATS
+    </footer>
+
+</body>
+</html>

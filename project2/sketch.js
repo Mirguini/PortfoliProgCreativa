@@ -1,157 +1,221 @@
-let elements = [];
-let shockwaves = [];
-let speech;
-let paraulaDetectada = "WAITING...";
-let jocIniciat = false;
-let puntuacio = 0;
-let feedbackColor;
+let speechRec;
+let currentTranscript = ""; 
+let systemLog = "SISTEMA INICIALITZAT";
+let gameState = "LOCKED"; 
+let ammo = 5;
+let shieldActive = false;
+let shieldTimer = 0;
+let mic, micLevel = 0;
+let canProcess = true; 
+
+// Enemic i Balística
+let enemyDist = 450; let enemyAngle = 0;
+let torpedoDist = 0; let torpedoAngle = 0; let torpedoActive = false;
+let pMissileDist = 0; let pMissileAngle = 0; let pMissileActive = false;
+
+// Logística
+let supplyDist = 0; let supplyAngle = 0; let supplyActive = false;
+let nextSupplyFrame = 300; 
+let droneDist = 0; let droneAngle = 0; let droneActive = false;
+let droneState = "IDLE"; 
+
+let particles = []; let shake = 0; let fadeAlpha = 255;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
-  feedbackColor = color(255);
+  textFont('Courier New');
+  mic = new p5.AudioIn();
+  
+  window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (window.SpeechRecognition) {
+    speechRec = new SpeechRecognition();
+    speechRec.continuous = true;
+    speechRec.interimResults = true; 
+    speechRec.lang = 'en-US'; 
+    speechRec.onresult = gotSpeech;
+    speechRec.onend = () => { if(gameState !== "LOCKED") speechRec.start(); };
+  }
+  enemyAngle = random(TWO_PI);
 }
 
 function draw() {
-  background(20, 20, 30);
+  if (shake > 0) shake *= 0.9;
+  push();
+  translate(random(-shake, shake), random(-shake, shake));
+  background(2, 12, 5);
+  drawRadarGrid();
 
-  if (!jocIniciat) {
+  if (gameState === "LOCKED") {
     drawStartScreen();
-    return;
+  } else {
+    updateGame();
+    updateProjectiles();
+    updateLogistics();
+    drawHUD();
+    drawVoiceDebugger(); 
+    drawControlsLegend(); 
   }
 
-  // Generació automàtica (un cada 2 segons aprox)
-  if (frameCount % 120 === 0) {
-    afegirElement();
+  for (let i = particles.length - 1; i >= 0; i--) {
+    particles[i].update(); particles[i].display();
+    if (particles[i].isFinished()) particles.splice(i, 1);
+  }
+  pop();
+  drawScanlines();
+  handleTransitions();
+}
+
+function gotSpeech(event) {
+  if (!canProcess) return; 
+  let transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+  currentTranscript = transcript;
+
+  if (transcript.includes("fire")) { fireWeapon(); clearVoiceBuffer(); }
+  else if (transcript.includes("ammo") || transcript.includes("reload")) { startSupplyMission(); clearVoiceBuffer(); }
+  else if (transcript.includes("shield")) { activateShield(); clearVoiceBuffer(); }
+}
+
+function clearVoiceBuffer() {
+  canProcess = false; 
+  setTimeout(() => { currentTranscript = ""; canProcess = true; speechRec.stop(); }, 800); 
+}
+
+function updateProjectiles() {
+  // El teu míssil (Triangle verd)
+  if (pMissileActive) {
+    pMissileDist += 6;
+    let mx = width/2 + cos(pMissileAngle) * pMissileDist;
+    let my = height/2 + sin(pMissileAngle) * pMissileDist;
+    push(); translate(mx, my); rotate(pMissileAngle);
+    fill(0, 255, 0); stroke(0, 255, 0); triangle(8, 0, -4, -3, -4, 3); pop();
+
+    let d = dist(mx, my, width/2 + cos(enemyAngle)*enemyDist, height/2 + sin(enemyAngle)*enemyDist);
+    if (d < 25) { 
+      createExplosion(mx, my, color(255, 50, 0)); resetEnemy(); pMissileActive = false; systemLog = "TARGET NEUTRALIZED";
+    }
+    if (pMissileDist > 500) pMissileActive = false;
   }
 
-  // Actualitzar i dibuixar Shockwaves (Millora visual)
-  for (let i = shockwaves.length - 1; i >= 0; i--) {
-    shockwaves[i].update();
-    shockwaves[i].display();
-    if (shockwaves[i].finished()) shockwaves.splice(i, 1);
-  }
+  // Torpedo enemic (Triangle vermell)
+  if (torpedoActive) {
+    torpedoDist -= 4;
+    let tx = width/2 + cos(torpedoAngle) * torpedoDist;
+    let ty = height/2 + sin(torpedoAngle) * torpedoDist;
+    push(); translate(tx, ty); rotate(torpedoAngle + PI);
+    fill(255, 0, 0); stroke(255, 0, 0); triangle(6, 0, -3, -2, -3, 2); pop();
 
-  // Actualitzar i dibuixar elements (Pedra, Paper, Tisores)
-  for (let i = elements.length - 1; i >= 0; i--) {
-    elements[i].update();
-    elements[i].display();
-
-    if (elements[i].y > height) {
-      elements.splice(i, 1);
-      puntuacio = max(0, puntuacio - 5);
-      feedbackColor = color(255, 50, 50); // Flash vermell si perdem
+    if (torpedoDist < 60) {
+      if (shieldActive) { createExplosion(tx, ty, color(0, 255, 255)); systemLog = "BLOCK SUCCESS"; }
+      else { takeDamage(); systemLog = "HULL BREACH!"; }
+      torpedoActive = false;
     }
   }
-
-  drawUI();
 }
 
-function mousePressed() {
-  if (!jocIniciat) {
-    userStartAudio();
-    speech = new p5.SpeechRec('en-US', gotSpeech);
-    speech.continuous = true;
-    speech.interimResults = false;
-    speech.start();
-    jocIniciat = true;
-    feedbackColor = color(100, 255, 100);
+function updateLogistics() {
+  if (!supplyActive && frameCount >= nextSupplyFrame) {
+    supplyActive = true; supplyDist = 450; supplyAngle = random(TWO_PI);
+    nextSupplyFrame = frameCount + floor(random(400, 800));
   }
-}
 
-function gotSpeech() {
-  if (speech.resultValue) {
-    let text = speech.resultString.toLowerCase();
-    paraulaDetectada = text;
-    processarAtac(text);
+  if (supplyActive) {
+    supplyDist -= 0.5;
+    let sx = width/2 + cos(supplyAngle) * supplyDist;
+    let sy = height/2 + sin(supplyAngle) * supplyDist;
+    let inRange = supplyDist < 250;
+    stroke(inRange ? color(0, 200, 255) : color(80)); noFill(); rect(sx-10, sy-10, 20, 20);
+    fill(inRange ? color(0, 200, 255) : color(80)); noStroke(); textSize(10);
+    text(inRange ? "[ READY ] SUPPLY_UNIT_A12" : "[ TOO FAR ] SUPPLY_UNIT_A12", sx + 15, sy + 5);
+    if (supplyDist < 30) supplyActive = false;
   }
-}
 
-function processarAtac(comanda) {
-  let objectiu = "";
-  // Lògica inversa: Digues el que GUANYA a l'objectiu
-  if (comanda.includes("rock")) objectiu = "SCISSORS";
-  if (comanda.includes("paper")) objectiu = "ROCK";
-  if (comanda.includes("scissors")) objectiu = "PAPER";
-
-  let encert = false;
-  for (let i = elements.length - 1; i >= 0; i--) {
-    if (elements[i].tipus === objectiu) {
-      // Millora: Ona expansiva des de la posició de l'element eliminat
-      shockwaves.push(new Shockwave(elements[i].x, elements[i].y));
-      elements.splice(i, 1);
-      puntuacio += 10;
-      encert = true;
+  if (droneActive) {
+    let dx = width/2 + cos(droneAngle) * droneDist;
+    let dy = height/2 + sin(droneAngle) * droneDist;
+    if (droneState === "FETCHING") {
+      droneDist += 5; if (droneDist >= supplyDist) { droneState = "RETURNING"; supplyActive = false; }
+    } else {
+      droneDist -= 5; stroke(0, 200, 255); rect(dx-6, dy-6, 12, 12);
+      if (droneDist <= 10) { ammo = 5; droneActive = false; systemLog = "RELOAD COMPLETE"; }
     }
-  }
-
-  if (encert) feedbackColor = color(100, 255, 100);
-  else feedbackColor = color(255, 150, 0);
-}
-
-function afegirElement() {
-  let tipus = random(["ROCK", "PAPER", "SCISSORS"]);
-  elements.push(new ElementRPS(random(100, width - 100), -50, tipus));
-}
-
-// --- CLASSES ---
-
-class ElementRPS {
-  constructor(x, y, tipus) {
-    this.x = x;
-    this.y = y;
-    this.tipus = tipus;
-    this.vel = 1.5; // Velocitat lenta per començar
-    this.emoji = { "ROCK": "🪨", "PAPER": "📄", "SCISSORS": "✂️" }[tipus];
-  }
-  update() { this.y += this.vel; }
-  display() {
-    push();
-    textAlign(CENTER);
-    textSize(50);
-    text(this.emoji, this.x, this.y);
-    pop();
+    push(); translate(dx, dy); rotate(droneAngle); stroke(255); fill(0, 200, 255, 180);
+    beginShape(); vertex(10, 0); vertex(0, 5); vertex(-10, 0); vertex(0, -5); endShape(CLOSE); pop();
   }
 }
 
-class Shockwave {
-  constructor(x, y) {
-    this.x = x; this.y = y;
-    this.r = 10; this.opacity = 255;
+function updateGame() {
+  enemyDist -= 0.6;
+  let ex = width/2 + cos(enemyAngle) * enemyDist;
+  let ey = height/2 + sin(enemyAngle) * enemyDist;
+  
+  if (enemyDist > 45) {
+    push(); translate(ex, ey); rotate(enemyAngle + PI);
+    stroke(255, 0, 0); fill(255, 0, 0, 50); triangle(15, 0, -10, -10, -10, 10); pop();
+    fill(255, 0, 0); noStroke(); textSize(10); text("[!] UNRECOGNIZED_HOSTILE", ex + 20, ey + 5);
+
+    if (!torpedoActive && random(1) < 0.01) {
+      torpedoActive = true; torpedoDist = enemyDist; torpedoAngle = enemyAngle; systemLog = "TORPEDO LOCK!";
+    }
+  } else { if (!shieldActive) takeDamage(); resetEnemy(); }
+  
+  if (shieldActive) {
+    shieldTimer--; if (shieldTimer <= 0) shieldActive = false;
+    stroke(0, 255, 255, 150); noFill(); ellipse(width/2, height/2, 130 + random(5));
   }
-  update() { this.r += 10; this.opacity -= 10; }
-  display() {
-    noFill();
-    stroke(100, 255, 100, this.opacity);
-    strokeWeight(4);
-    ellipse(this.x, this.y, this.r);
-  }
-  finished() { return this.opacity < 0; }
 }
 
-// --- INTERFÍCIE ---
+function startSupplyMission() {
+  if (supplyActive && supplyDist < 250 && !droneActive) {
+    droneActive = true; droneState = "FETCHING"; droneDist = 20; droneAngle = supplyAngle;
+  } else { systemLog = "REQUEST DENIED: CHECK RANGE"; }
+}
+
+function fireWeapon() {
+  if (ammo > 0 && !pMissileActive) {
+    ammo--; pMissileActive = true; pMissileDist = 40; pMissileAngle = enemyAngle; systemLog = "FOX TWO!";
+  } else { systemLog = "FIRE ERROR"; }
+}
+
+function activateShield() { shieldActive = true; shieldTimer = 100; systemLog = "SHIELD UP"; }
+function resetEnemy() { enemyDist = 450; enemyAngle = random(TWO_PI); torpedoActive = false; }
+function takeDamage() { shake = 30; background(255, 0, 0, 100); }
+function createExplosion(x, y, col) { for (let i = 0; i < 20; i++) particles.push(new Fragment(x, y, col)); }
+
+class Fragment {
+  constructor(x, y, col) { this.pos = createVector(x, y); this.vel = p5.Vector.random2D().mult(random(2, 6)); this.life = 255; this.col = col; }
+  update() { this.pos.add(this.vel); this.life -= 10; }
+  display() { stroke(this.col.levels[0], this.col.levels[1], this.col.levels[2], this.life); point(this.pos.x, this.pos.y); }
+  isFinished() { return this.life < 0; }
+}
+
+function drawRadarGrid() {
+  stroke(0, 255, 0, 15); noFill(); for(let i=1; i<=3; i++) ellipse(width/2, height/2, i*200);
+}
+
+function drawHUD() {
+  stroke(0, 255, 0, 80); noFill(); rect(20, 20, width-40, height-40);
+  fill(0, 255, 0); textSize(12); text("ORDNANCE: " + "▮".repeat(ammo), 45, 55);
+  if (torpedoActive) { fill(255, 0, 0); text("!! INCOMING !!", width/2 - 50, height - 60); }
+}
+
+function drawVoiceDebugger() {
+  let pX = width - 260; fill(0, 20, 0, 200); stroke(0, 255, 0, 100); rect(pX, 40, 220, 100);
+  noStroke(); fill(0, 255, 0); textSize(10); text("> " + currentTranscript.toUpperCase(), pX + 10, 80, 200);
+  fill(0, 255, 0, 120); text(systemLog.toUpperCase(), pX + 10, 120);
+}
+
+function drawControlsLegend() {
+  fill(0, 20, 0, 180); rect(40, height - 120, 200, 80);
+  fill(0, 255, 0); textSize(10); text("🗣 'FIRE'   -> ATAC", 55, height - 95);
+  text("🗣 'AMMO'   -> DRON", 55, height - 75); text("🗣 'SHIELD' -> ESCUT", 55, height - 55);
+}
 
 function drawStartScreen() {
-  fill(255);
-  textAlign(CENTER);
-  textSize(32);
-  text("RPS ELEMENTAL DEFENSE", width/2, height/2 - 40);
-  textSize(18);
-  fill(150);
-  text("Destroy Scissors saying 'ROCK'\nDestroy Rock saying 'PAPER'\nDestroy Paper saying 'SCISSORS'", width/2, height/2 + 20);
-  fill(100, 255, 100);
-  rect(width/2 - 100, height/2 + 80, 200, 50, 10);
-  fill(0);
-  text("START", width/2, height/2 + 112);
+  textAlign(CENTER); fill(0, 255, 0); textSize(20); text("TACTICAL RADAR UNIT", width/2, height/2 - 20);
+  rect(width/2-80, height/2+10, 160, 40); fill(0); text("BOOT", width/2, height/2+37);
 }
 
-function drawUI() {
-  fill(255);
-  textAlign(LEFT);
-  textSize(22);
-  text("SCORE: " + puntuacio, 30, 40);
-  
-  textAlign(CENTER);
-  fill(feedbackColor);
-  textSize(18);
-  text("COMMAND HEARD: " + paraulaDetectada.toUpperCase(), width/2, height - 40);
-}
+function handleTransitions() { fadeAlpha = max(0, fadeAlpha - 5); fill(0, 0, 0, fadeAlpha); rect(0, 0, width, height); }
+function mousePressed() { if (gameState === "LOCKED") { userStartAudio(); mic.start(); if(speechRec) speechRec.start(); gameState = "SCANNING"; } }
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+function drawScanlines() { stroke(0, 0, 0, 50); for (let i = 0; i < height; i += 4) line(0, i, width, i); }

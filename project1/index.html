@@ -2,16 +2,23 @@
 <html lang="ca">
 <head>
     <meta charset="UTF-8">
-    <title>Typographic Generative Art</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>01 - Generative Snake</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
     <style>
-        body { margin: 0; overflow: hidden; background: #000; }
-        .back-btn { position: absolute; top: 10px; left: 10px; color: white; text-decoration: none; 
-                    background: rgba(255,255,255,0.1); padding: 8px 15px; border-radius: 5px; font-family: sans-serif; z-index: 100; }
+        body { 
+            margin: 0; 
+            padding: 0;
+            overflow: hidden; /* Evita que la pantalla es mogui al mòbil */
+            background: #000; 
+            touch-action: none; /* Bloqueja gestos del navegador per prioritzar el joc */
+        }
+        canvas { 
+            display: block; 
+        }
     </style>
 </head>
 <body>
-    <a href="../index.html" class="back-btn">← Menú</a>
     <script src="sketch.js"></script>
 </body>
 </html>

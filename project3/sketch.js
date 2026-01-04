@@ -1,186 +1,191 @@
-let particles = [];
 let targetWord = "";
 let currentInput = "";
-let words = ["ALGORITHM", "GENERATIVE", "RECURSION", "PARTICLE", "CYBERNETIC", "INTERACTION", "DYNAMICS", "ABSTRACT", "VORTEX", "SYSTEM"];
 let score = 0;
-let currentPalette;
-let bgFlash = 0;
+let letterFragments = [];
+let shake = 0;
+let frameColor; // Variable per controlar el color del marc
+
+let words = ["ANDROMEDA", "NEBULA", "PROTOCOL", "ENCRYPTION", "TELEMETRY", "XENOMORPH", "PULSAR", "QUANTUM", "TERMINAL", "STARDUST", "VOYAGER", "GALACTIC", "SUPERNOVA", "ORBITAL", "SIGNATURE"];
+let wordQueue = [];
+
+let fadeAlpha = 255;
+let isExiting = false;
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
+  barrejaParaules();
   escullNovaParaula();
   textFont('Courier New');
-  currentPalette = [color(100, 255, 255), color(255, 100, 255), color(100, 100, 255)];
+  textAlign(CENTER, CENTER);
+  frameColor = color(0, 255, 0, 100); // Iniciem en verd tènue
 }
 
 function draw() {
-  // Trail artístic
-  background(bgFlash * 0.1, bgFlash * 0.1, bgFlash * 0.3 + 10, 30);
-  if (bgFlash > 0) bgFlash -= 4; 
+  // Efecte de sacsejada (Shake)
+  let tx = random(-shake, shake);
+  let ty = random(-shake, shake);
+  if (shake > 0) shake *= 0.9;
 
-  // Gestió de partícules
-  for (let i = particles.length - 1; i >= 0; i--) {
-    particles[i].update();
-    particles[i].display();
-    if (particles[i].isFinished()) {
-      particles.splice(i, 1);
-    }
+  push();
+  translate(tx, ty);
+  
+  background(2, 15, 5); 
+  drawRadarGrid();
+
+  // Dibuix de les lletres que EXPLOTEN I REBOTEN
+  for (let i = letterFragments.length - 1; i >= 0; i--) {
+    letterFragments[i].update();
+    letterFragments[i].display();
+    if (letterFragments[i].isFinished()) letterFragments.splice(i, 1);
   }
 
-  drawInterface();
-  drawMenuButton(); // Dibuixem el botó de tornada
-}
-
-function keyTyped() {
-  let nextLetter = targetWord[currentInput.length];
-  let userKey = key.toUpperCase();
-
-  if (userKey === nextLetter) {
-    currentInput += userKey;
-    for (let i = 0; i < 8; i++) {
-      particles.push(new Particle(width / 2, height / 2 + 50, userKey, false));
-    }
-    if (currentInput === targetWord) {
-      completarParaula();
-    }
-  } else {
-    bgFlash = 40;
-  }
-  return false;
+  drawTerminalInterface();
+  pop();
+  
+  drawScanlines();
+  drawMenuButton();
+  handleTransitions();
 }
 
 function completarParaula() {
-  score += 50;
-  bgFlash = 180;
-  for (let i = 0; i < 120; i++) {
-    particles.push(new Particle(width / 2, height / 2, random(targetWord), true));
+  score += 128;
+  shake = 20; 
+  frameColor = color(0, 255, 0); // Marc verd brillant en encertar
+
+  // EXPLOSIÓ DE LLETRES AMB REBOT
+  for (let i = 0; i < targetWord.length; i++) {
+    for (let j = 0; j < 8; j++) {
+      letterFragments.push(new BouncingLetter(width / 2, height / 2, targetWord[i]));
+    }
   }
+  
   currentInput = "";
-  setTimeout(escullNovaParaula, 800);
+  setTimeout(escullNovaParaula, 500);
 }
 
-function escullNovaParaula() {
-  targetWord = random(words);
-  currentPalette = [
-    color(random(100, 255), random(100, 255), 255),
-    color(255, random(100, 255), random(100, 255)),
-    color(random(100, 255), 255, random(100, 255))
-  ];
-}
-
-function drawInterface() {
-  textAlign(CENTER, CENTER);
-  let fontSize = windowWidth * 0.07;
-  
-  // PARAULA OBJECTIU (DALT)
-  fill(80);
-  textSize(fontSize * 0.6);
-  text(targetWord, width / 2, height / 2 - fontSize);
-  
-  // PARAULA ESCRITA (CENTRE)
-  fill(currentPalette[0]);
-  textSize(fontSize);
-  text(currentInput, width / 2, height / 2 + 20);
-
-  // INDICADOR DE PROPERA LLETRA
-  if (targetWord.length > currentInput.length) {
-    let cursorAlpha = map(sin(frameCount * 0.1), -1, 1, 50, 255);
-    fill(255, cursorAlpha);
-    let startX = (width / 2) - (textWidth(currentInput) / 2) + (textWidth(currentInput));
-    text("_", startX + 20, height / 2 + 20);
-  }
-  
-  textAlign(LEFT);
-  textSize(18);
-  fill(255, 100);
-  text("SCORE: " + score, 40, height - 40);
-}
-
-// Funció per dibuixar el botó de menú
-function drawMenuButton() {
-  push();
-  let btnX = 30;
-  let btnY = 30;
-  let btnW = 100;
-  let btnH = 40;
-  
-  // Detectar si el ratolí està a sobre
-  let hover = mouseX > btnX && mouseX < btnX + btnW && mouseY > btnY && mouseY < btnY + btnH;
-  
-  fill(hover ? 100 : 50, 150);
-  stroke(255, 50);
-  rect(btnX, btnY, btnW, btnH, 5);
-  
-  fill(255);
-  noStroke();
-  textAlign(CENTER, CENTER);
-  textSize(16);
-  text("← MENU", btnX + btnW/2, btnY + btnH/2);
-  pop();
-}
-
-function mousePressed() {
-  // Comprovar si s'ha clicat el botó de menú
-  if (mouseX > 30 && mouseX < 130 && mouseY > 30 && mouseY < 70) {
-    window.location.href = "../index.html";
-  }
-}
-
-class Particle {
-  constructor(x, y, char, isVortex) {
+// --- CLASSE PER A LES LLETRES QUE REBOTEN ---
+class BouncingLetter {
+  constructor(x, y, char) {
     this.pos = createVector(x, y);
     this.char = char;
-    this.isVortex = isVortex;
-    
-    if (this.isVortex) {
-      this.vel = p5.Vector.random2D().mult(random(10, 22));
-      this.life = 280;
-      this.size = random(30, 80);
-    } else {
-      this.vel = createVector(random(-4, 4), random(-10, -5));
-      this.life = 150;
-      this.size = random(20, 35);
-    }
-    
-    this.acc = createVector(0, 0.08); 
-    this.col = random(currentPalette);
-    this.angle = 0;
-    this.rotSpeed = random(-0.1, 0.1);
+    this.vel = p5.Vector.random2D().mult(random(8, 20));
+    this.life = 255;
+    this.rot = random(TWO_PI);
+    this.rotVel = random(-0.1, 0.1);
+    this.size = random(20, 50);
   }
 
   update() {
-    this.vel.add(this.acc);
     this.pos.add(this.vel);
-    this.life -= (this.isVortex) ? 2.5 : 5;
+    this.rot += this.rotVel;
+    this.life -= 3;
 
-    if (this.pos.x < 0 || this.pos.x > width) {
-      this.vel.x *= -0.9;
-      this.pos.x = constrain(this.pos.x, 0, width);
+    // Lògica de rebot contra les parets
+    if (this.pos.x < 20 || this.pos.x > width - 20) {
+      this.vel.x *= -1;
+      this.pos.x = constrain(this.pos.x, 20, width - 20);
     }
-    if (this.pos.y < 0 || this.pos.y > height) {
-      this.vel.y *= -0.9;
-      this.pos.y = constrain(this.pos.y, 0, height);
+    if (this.pos.y < 20 || this.pos.y > height - 20) {
+      this.vel.y *= -1;
+      this.pos.y = constrain(this.pos.y, 20, height - 20);
     }
   }
 
   display() {
     push();
     translate(this.pos.x, this.pos.y);
-    this.angle += this.rotSpeed;
-    rotate(this.angle);
-    let alpha = map(this.life, 0, 280, 0, 255);
-    fill(red(this.col), green(this.col), blue(this.col), alpha);
+    rotate(this.rot);
+    fill(0, 255, 100, this.life);
     noStroke();
     textSize(this.size);
     text(this.char, 0, 0);
     pop();
   }
 
-  isFinished() {
-    return this.life < 0;
-  }
+  isFinished() { return this.life < 0; }
 }
 
-function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
+function drawTerminalInterface() {
+  let fontSize = windowWidth * 0.08;
+  
+  // Dibuix del marc (Color dinàmic)
+  stroke(frameColor);
+  strokeWeight(3);
+  noFill();
+  rect(20, 20, width - 40, height - 40);
+  
+  // Tornar el color a verd tènue a poc a poc
+  frameColor = lerpColor(frameColor, color(0, 255, 0, 50), 0.05);
+
+  noStroke();
+  fill(0, 255, 0);
+  textSize(fontSize);
+  text(currentInput, width / 2, height / 2);
+
+  fill(0, 255, 0, 30);
+  textSize(20);
+  text("DECRYPTING_SIGNAL: " + targetWord, width / 2, height / 2 - 100);
 }
+
+function keyTyped() {
+  if (isExiting) return;
+  let nextLetter = targetWord[currentInput.length];
+  
+  if (key.toUpperCase() === nextLetter) {
+    currentInput += key.toUpperCase();
+    if (currentInput === targetWord) completarParaula();
+  } else {
+    // ERROR: Shake i Marc Vermell
+    shake = 15;
+    frameColor = color(255, 0, 0); 
+  }
+  return false;
+}
+
+// --- FUNCIONS ESTÀNDARD ---
+function drawRadarGrid() {
+  stroke(0, 255, 0, 15);
+  for (let i = 0; i < width; i += 60) line(i, 0, i, height);
+  for (let j = 0; j < height; j += 60) line(0, j, width, j);
+}
+
+function drawScanlines() {
+  stroke(0, 0, 0, 50);
+  for (let i = 0; i < height; i += 4) line(0, i, width, i);
+}
+
+function barrejaParaules() { wordQueue = shuffle([...words]); }
+function escullNovaParaula() {
+  if (wordQueue.length === 0) barrejaParaules();
+  targetWord = wordQueue.pop();
+}
+
+function drawMenuButton() {
+  let btnX = 50, btnY = height - 100;
+  push();
+  stroke(0, 255, 0, 100);
+  noFill();
+  if (mouseX > btnX && mouseX < btnX+150 && mouseY > btnY && mouseY < btnY+40) {
+      fill(0, 255, 0, 40);
+      if (mouseIsPressed) isExiting = true;
+  }
+  rect(btnX, btnY, 150, 40);
+  fill(0, 255, 0);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  text("[ ABORT LINK ]", btnX + 75, btnY + 20);
+  pop();
+}
+
+function handleTransitions() {
+  if (!isExiting) { fadeAlpha = max(0, fadeAlpha - 5); } 
+  else { 
+      fadeAlpha += 5; 
+      if (fadeAlpha >= 255) window.location.href = "../index.html"; 
+  }
+  fill(0, 0, 0, fadeAlpha);
+  noStroke();
+  rect(0, 0, width, height);
+}
+
+function windowResized() { resizeCanvas(windowWidth, windowHeight); }

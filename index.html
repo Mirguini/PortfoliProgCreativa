@@ -2,38 +2,226 @@
 <html lang="ca">
 <head>
     <meta charset="UTF-8">
-    <title>Portafoli d'Art Generatiu</title>
+    <title>Consola de Comandament - USS_MARC</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
     <style>
-        body { background: #10101a; color: white; font-family: sans-serif; text-align: center; padding: 50px; }
-        .galeria { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; max-width: 800px; margin: 0 auto; }
-        .card { background: #1e1e2e; padding: 20px; border-radius: 15px; border: 1px solid #333; transition: 0.3s; text-decoration: none; color: white; }
-        .card:hover { border-color: #64ff64; transform: translateY(-5px); }
-        h1 { margin-bottom: 40px; color: #64ff64; }
+        :root {
+            --glow: #64ff64;
+            --bg: #05070a;
+            --panel: rgba(10, 20, 15, 0.9);
+            --danger: #ff4444;
+            --info: #00c8ff;
+        }
+
+        body { 
+            background: var(--bg); 
+            color: var(--glow); 
+            font-family: 'Courier New', Courier, monospace; 
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 3px 100%;
+        }
+
+        .cockpit-frame {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            border: 2px solid rgba(100, 255, 100, 0.15);
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.9);
+            z-index: 10;
+        }
+
+        #p5-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: -1;
+        }
+
+        .ui-overlay {
+            position: relative;
+            z-index: 20;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .side-monitor {
+            position: fixed;
+            top: 100px;
+            width: 200px;
+            background: var(--panel);
+            border: 1px solid var(--glow);
+            padding: 15px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+        .left-mon { left: 20px; clip-path: polygon(0 0, 100% 0, 100% 90%, 80% 100%, 0 100%); }
+        .right-mon { right: 20px; clip-path: polygon(0 0, 100% 0, 100% 100%, 20% 100%, 0 90%); }
+
+        .typing-container { margin-bottom: 40px; }
+        h1.typing { 
+            letter-spacing: 10px;
+            text-shadow: 0 0 15px var(--glow);
+            font-size: 2.5rem;
+            white-space: nowrap;
+            overflow: hidden;
+            border-right: .15em solid var(--glow);
+            animation: typing 3s steps(30, end), blink-caret .75s step-end infinite;
+        }
+
+        @keyframes typing { from { width: 0 } to { width: 100% } }
+        @keyframes blink-caret { from, to { border-color: transparent } 50% { border-color: var(--glow) } }
+
+        .galeria { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 25px; 
+            max-width: 900px;
+            pointer-events: auto;
+        }
+
+        .card { 
+            background: rgba(0, 20, 10, 0.85); 
+            padding: 30px; 
+            border: 1px solid var(--glow); 
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            text-decoration: none; 
+            color: var(--glow); 
+            clip-path: polygon(20px 0%, 100% 0%, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0% 100%, 0% 20px);
+        }
+
+        .card:hover { 
+            background: var(--glow); 
+            color: #000; 
+            box-shadow: 0 0 50px var(--glow);
+            transform: scale(1.05);
+        }
+
+        .card h2 { font-size: 1.1rem; margin-top: 0; letter-spacing: 2px; }
+        .card p { font-size: 0.8rem; opacity: 0.9; line-height: 1.5; }
+        .card .tag { font-size: 0.6rem; background: rgba(100,255,100,0.2); padding: 2px 5px; margin-right: 5px; }
+
+        .status-panel {
+            position: fixed;
+            bottom: 30px;
+            display: flex; gap: 50px;
+            background: var(--panel);
+            padding: 10px 40px;
+            border-bottom: 3px solid var(--glow);
+            font-size: 0.8rem;
+        }
+
+        .locked { opacity: 0.4; pointer-events: none; }
     </style>
 </head>
 <body>
-    <h1>EL MEU PORTAFOLI DIGITAL</h1>
-    
-    <div class="galeria">
-        <a href="project1/index.html" class="card">
-            <h2>01. Ball Attack</h2>
-            <p>Control per veu i velocitat. Destrueix les boles cridant el seu color.</p>
-        </a>
 
-        <a href="project2/index.html" class="card">
-            <h2>02. RPS Defense</h2>
-            <p>Pedra, Paper, Tisores. Estratègia mental i reacció per veu.</p>
-        </a>
+    <div class="cockpit-frame"></div>
+    <div id="p5-canvas"></div>
 
-        <a href="project3/index.html" class="card">
-          <h2>03. Mecanoparty </h2>
-          <p>Joc de mecanografia amb art generatiu.</p>
-        </a>
-
-        <a href="project4/index.html" class="card">
-          <h2>04. Gravity Maze </h2>
-          <p>Joc del control d'una pilota amb la gravetat.</p>
-      </a>
+    <div class="side-monitor left-mon">
+        <p style="color: var(--info)">[ PROPULSION ]</p>
+        <p>> VEL_ENG: NOMINAL</p>
+        <p>> WARP_DRIVE: ACTIVE</p>
+        <hr style="border:0; border-top:1px solid var(--glow); opacity: 0.3; margin: 10px 0;">
+        <p>> CORES: 4/4 ONLINE</p>
     </div>
+
+    <div class="side-monitor right-mon">
+        <p style="color: var(--danger)">[ TACTICAL ]</p>
+        <p>> AMMO: 100%</p>
+        <p>> RADAR: SCANNING...</p>
+        <hr style="border:0; border-top:1px solid var(--glow); opacity: 0.3; margin: 10px 0;">
+        <p>> TARGET: LOCKED</p>
+    </div>
+
+    <div class="ui-overlay">
+        <div class="typing-container">
+            <h1 class="typing">SHIP_SYSTEMS_V.2.0</h1>
+        </div>
+        
+        <div class="galeria">
+            <a href="project1/index.html" class="card">
+                <span class="tag">ENGINE</span>
+                <h2>[01] VELOCITY_ENGINE</h2>
+                <p>Control de propulsió mitjançant freqüències de veu. Monitorització de flux sub-espacial en temps real.</p>
+            </a>
+        
+            <a href="project2/index.html" class="card">
+                <span class="tag">TACTICAL</span>
+                <h2>[02] DEFENSE_RADAR_SYSTEM</h2>
+                <p>Sistema d'intercepció balística. Gestió d'objectius hostils i escuts deflectors de freqüència.</p>
+            </a>
+        
+            <a href="project3/index.html" class="card">
+                <span class="tag">COMMS</span>
+                <h2>[03] CRYPTO_DECODING_UNIT</h2>
+                <p>Protocol de desxifratge ràpid. Unitat de mecanografia d'emergència per a comunicacions encriptades.</p>
+            </a>
+        
+            <a href="project4/index.html" class="card">
+                <span class="tag">NAV</span>
+                <h2>[04] INTERSTELLAR_TRAVELLING</h2>
+                <p>Càlcul de rutes de salt quàntic. Mòdul d'orientació estel·lar per a navegació de llarg abast.</p>
+            </a>
+        
+            <a href="project5/index.html" class="card">
+                <span class="tag">ORGANIC</span>
+                <h2>[05] BIOSPHERE_LIFE_SIM</h2>
+                <p>Simulació de patògens i defensa immunitària. Gestió de biomassa i protocols de seguretat biològica.</p>
+            </a>
+        
+            <a href="project6/index.html" class="card">
+                <span class="tag">ARCHIVE</span>
+                <h2>[06] MISSION_LOGS_&_DOCS</h2>
+                <p>Arxiu de dades del capità. Documentació detallada del procés creatiu i arquitectura dels sistemes.</p>
+            </a>
+        </div>
+
+        <div class="status-panel">
+            <p>CAPTAIN: MARC</p>
+            <p>LOCATION: SECTOR_NULL</p>
+            <p style="color: var(--info)">SYSTEM: STANDBY</p>
+        </div>
+    </div>
+
+    <script>
+        function setup() {
+            let canvas = createCanvas(windowWidth, windowHeight);
+            canvas.parent('p5-canvas');
+        }
+
+        function draw() {
+            background(2, 5, 10);
+            
+            // Graella de fons estilitzada
+            stroke(100, 255, 100, 15);
+            let spacing = 60;
+            let offset = (frameCount * 0.5) % spacing;
+            for(let i = -spacing; i < width + spacing; i += spacing) line(i + offset, 0, i + offset, height);
+            for(let j = -spacing; j < height + spacing; j += spacing) line(0, j + offset, width, j + offset);
+
+            // Efecte de "radar sweep" al fons
+            noFill();
+            stroke(100, 255, 100, 10);
+            let r = (frameCount * 2) % (width);
+            ellipse(width/2, height/2, r, r);
+
+            // Partícules de pols espacial
+            fill(100, 255, 100, 50); noStroke();
+            for(let i=0; i<40; i++) {
+                let x = noise(i, frameCount*0.003) * width;
+                let y = noise(i+50, frameCount*0.003) * height;
+                ellipse(x, y, 2, 2);
+            }
+        }
+
+        function windowResized() { resizeCanvas(windowWidth, windowHeight); }
+    </script>
 </body>
 </html>
